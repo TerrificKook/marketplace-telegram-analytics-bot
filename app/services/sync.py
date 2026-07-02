@@ -94,7 +94,10 @@ async def _build_client(session: AsyncSession, account: MarketplaceAccount) -> W
         token = credentials.get("wb_token")
         if not token:
             raise RuntimeError("Для WB-аккаунта не задан wb_token.")
-        return WBClient(token=token)
+        return WBClient(
+            token=token,
+            fbs_warehouse_ids=_parse_id_list(credentials.get("wb_fbs_warehouse_ids")),
+        )
     if account.marketplace == "ozon":
         client_id = credentials.get("ozon_client_id")
         api_key = credentials.get("ozon_api_key")
@@ -102,6 +105,18 @@ async def _build_client(session: AsyncSession, account: MarketplaceAccount) -> W
             raise RuntimeError("Для Ozon-аккаунта не заданы ozon_client_id/ozon_api_key.")
         return OzonClient(client_id=client_id, api_key=api_key)
     raise RuntimeError(f"Неизвестный маркетплейс: {account.marketplace}")
+
+
+def _parse_id_list(value: str | None) -> list[int]:
+    if not value:
+        return []
+    result: list[int] = []
+    for item in value.replace(";", ",").split(","):
+        item = item.strip()
+        if not item:
+            continue
+        result.append(int(item))
+    return result
 
 
 async def upsert_product(
@@ -171,4 +186,3 @@ async def insert_sale_if_new(
             source_payload=data.get("source_payload"),
         )
     )
-

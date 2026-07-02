@@ -104,6 +104,12 @@ alembic upgrade head
 python -m app.cli create_client --name "Клиент 1" --telegram-user-id 123456789 --marketplace wb --account-name "WB основной" --wb-token "WB_API_TOKEN" --subscription-days 30
 ```
 
+Если нужны остатки FBS по складам продавца, добавьте ID складов WB через запятую:
+
+```powershell
+python -m app.cli create_client --name "Клиент 1" --telegram-user-id 123456789 --marketplace wb --account-name "WB основной" --wb-token "WB_API_TOKEN" --wb-fbs-warehouse-ids "12345,67890" --subscription-days 30
+```
+
 Для Ozon:
 
 ```powershell
@@ -190,3 +196,25 @@ PROXYAPI_MODEL=gpt-4o-mini
 - API-клиенты используют read-only методы маркетплейсов.
 - В логах настроено маскирование токенов и API-ключей.
 
+## WB API: безопасная логика подключения
+
+Перед подключением WB нужно определить задачу и создать токен под нужные категории. Для текущего MVP используются только read-only задачи:
+
+- карточки: категория `Content`, endpoint `POST https://content-api.wildberries.ru/content/v2/get/cards/list`;
+- остатки WB-складов: категория `Analytics`, endpoint `POST https://seller-analytics-api.wildberries.ru/api/analytics/v1/stocks-report/wb-warehouses`;
+- остатки FBS: категория `Marketplace`, endpoint `POST https://marketplace-api.wildberries.ru/api/v3/stocks/{warehouseId}`;
+- продажи: категория `Statistics`, endpoint `GET https://statistics-api.wildberries.ru/api/v1/supplier/sales`.
+
+Что важно:
+
+- токен создается в личном кабинете WB;
+- лучше использовать отдельный read-only токен под конкретные задачи;
+- токен передается только в header `Authorization: <token>`;
+- полный токен нельзя писать в Telegram, README, логи или ошибки;
+- при `401` проверьте сам токен;
+- при `403` или `406` проверьте категорию токена и права;
+- при `404` проверьте endpoint или готовность taskId-отчета;
+- при `429` нужно ждать, а не создавать новые запросы по кругу;
+- при `5xx` проблема на стороне WB, повторять позже.
+
+Код WB-клиента не подбирает endpoints вслепую: разрешенные WB endpoints описаны в `app/services/wb_client.py`. Если метод WB возвращает `taskId`, нельзя создавать новый отчет при ожидании или rate limit: нужно сохранить `taskId`, проверять статус и скачивать отчет только после `done`.

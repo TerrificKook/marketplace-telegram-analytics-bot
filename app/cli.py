@@ -29,6 +29,10 @@ def build_parser() -> argparse.ArgumentParser:
     create_client.add_argument("--account-name", default="Основной аккаунт")
     create_client.add_argument("--subscription-days", type=int, default=30)
     create_client.add_argument("--wb-token")
+    create_client.add_argument(
+        "--wb-fbs-warehouse-ids",
+        help="Optional WB FBS warehouse IDs, comma-separated",
+    )
     create_client.add_argument("--ozon-client-id")
     create_client.add_argument("--ozon-api-key")
 
@@ -37,6 +41,10 @@ def build_parser() -> argparse.ArgumentParser:
     add_account.add_argument("--marketplace", required=True, choices=["wb", "ozon"])
     add_account.add_argument("--account-name", default="Дополнительный аккаунт")
     add_account.add_argument("--wb-token")
+    add_account.add_argument(
+        "--wb-fbs-warehouse-ids",
+        help="Optional WB FBS warehouse IDs, comma-separated",
+    )
     add_account.add_argument("--ozon-client-id")
     add_account.add_argument("--ozon-api-key")
 
@@ -114,7 +122,10 @@ def _credentials_from_args(args: argparse.Namespace) -> dict[str, str]:
     if args.marketplace == "wb":
         if not args.wb_token:
             raise SystemExit("Для WB нужен --wb-token")
-        return {"wb_token": args.wb_token}
+        credentials = {"wb_token": args.wb_token}
+        if args.wb_fbs_warehouse_ids:
+            credentials["wb_fbs_warehouse_ids"] = args.wb_fbs_warehouse_ids
+        return credentials
     if args.marketplace == "ozon":
         if not args.ozon_client_id or not args.ozon_api_key:
             raise SystemExit("Для Ozon нужны --ozon-client-id и --ozon-api-key")
@@ -134,4 +145,3 @@ def main(argv: list[str] | None = None) -> None:
 
 if __name__ == "__main__":
     main()
-
